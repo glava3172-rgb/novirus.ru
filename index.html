@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Clash Royale</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #1b2a4a, #0c111d 60%);
+      color: #f5f7ff;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: min(1200px, 100%);
+      padding: 24px 32px 48px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 28px;
+      letter-spacing: 0.04em;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .status-card {
+      background: rgba(8, 12, 20, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .tower-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 20px;
+      font-size: 14px;
+    }
+
+    .tower-grid span {
+      font-weight: 600;
+    }
+
+    .game-area {
+      display: grid;
+      grid-template-columns: 820px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    canvas {
+      width: 800px;
+      height: 600px;
+      background: linear-gradient(180deg, #12223f 0%, #1a2f54 48%, #243a63 100%);
+      border: 4px solid #1f2f50;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .energy-bar {
+      height: 18px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      margin-top: 8px;
+    }
+
+    .energy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #5ddcff, #00ff6a);
+      width: 0;
+      transition: width 0.2s ease-out;
+    }
+
+    .cards {
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      background: rgba(12, 16, 28, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .card button {
+      margin-top: 8px;
+      width: 100%;
+      border: none;
+      background: #3f7bff;
+      color: white;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .card button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .actions {
+      display: grid;
+      gap: 8px;
+    }
+
+    .actions button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #ff9f1a;
+      color: #111;
+    }
+
+    .actions button.secondary {
+      background: #4d5b7c;
+      color: #f4f6ff;
+    }
+
+    .log {
+      height: 160px;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .log p {
+      margin: 0 0 6px;
+    }
+
+    .message {
+      margin-top: 20px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #f5d36c;
+      text-align: center;
+      min-height: 28px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .timer {
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+
+    .legend {
+      font-size: 12px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Mini Clash Royale — прототип</h1>
+
+    <div class="hud">
+      <div class="status-card">
+        <div class="tower-grid" id="towerStatus"></div>
+        <div class="legend">Цель — разрушить атакующую башню соперника.</div>
+      </div>
+      <div class="status-card">
+        <div class="badge" id="turnLabel">Ход игрока</div>
+        <div class="timer" id="turnTimer">15</div>
+        <div class="legend">Время на использование карты.</div>
+      </div>
+    </div>
+
+    <div class="game-area">
+      <canvas id="arena" width="800" height="600"></canvas>
+      <div class="side-panel">
+        <div class="status-card">
+          <strong>Энергия игрока: <span id="energyText">0</span>/10</strong>
+          <div class="energy-bar">
+            <div class="energy-fill" id="energyFill"></div>
+          </div>
+          <div style="margin-top: 8px; font-size: 13px; opacity: 0.75;">
+            Энергия ИИ: <span id="aiEnergyText">0</span>/10
+          </div>
+        </div>
+
+        <div class="cards" id="cards"></div>
+
+        <div class="actions">
+          <button id="attackBtn">Активировать атаку</button>
+          <button class="secondary" id="resetBtn">Начать заново</button>
+        </div>
+
+        <div class="status-card log" id="log"></div>
+      </div>
+    </div>
+
+    <div class="message" id="message"></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("arena");
+    const ctx = canvas.getContext("2d");
+    const towerStatus = document.getElementById("towerStatus");
+    const energyFill = document.getElementById("energyFill");
+    const energyText = document.getElementById("energyText");
+    const aiEnergyText = document.getElementById("aiEnergyText");
+    const cardsContainer = document.getElementById("cards");
+    const logContainer = document.getElementById("log");
+    const message = document.getElementById("message");
+    const turnLabel = document.getElementById("turnLabel");
+    const turnTimer = document.getElementById("turnTimer");
+    const attackBtn = document.getElementById("attackBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const CARD_DEFS = [
+      {
+        id: "archer",
+        name: "Стрелки",
+        cost: 3,
+        icon: "🏹",
+        hp: 90,
+        damage: 16,
+        range: 120,
+        speed: 1.4,
+        color: "#7cc4ff"
+      },
+      {
+        id: "tank",
+        name: "Танк",
+        cost: 5,
+        icon: "🛡️",
+        hp: 220,
+        damage: 24,
+        range: 40,
+        speed: 0.9,
+        color: "#ffbf69"
+      },
+      {
+        id: "mage",
+        name: "Маг",
+        cost: 4,
+        icon: "✨",
+        hp: 120,
+        damage: 30,
+        range: 140,
+        speed: 1.1,
+        color: "#c77dff"
+      }
+    ];
+
+    const state = {
+      running: true,
+      units: [],
+      towers: [],
+      playerEnergy: 5,
+      aiEnergy: 5,
+      turn: "player",
+      turnTime: 15,
+      lastTime: 0,
+      attackBoostUntil: 0
+    };
+
+    const spawnY = {
+      player: 520,
+      ai: 80
+    };
+
+    const log = (text) => {
+      const line = document.createElement("p");
+      line.textContent = text;
+      logContainer.prepend(line);
+      while (logContainer.children.length > 8) {
+        logContainer.removeChild(logContainer.lastChild);
+      }
+    };
+
+    const createTowers = () => {
+      state.towers = [
+        {
+          id: "player-defense",
+          side: "player",
+          type: "defense",
+          x: 220,
+          y: 540,
+          hp: 1200,
+          maxHp: 1200,
+          range: 130,
+          damage: 12,
+          rate: 900,
+          cooldown: 0
+        },
+        {
+          id: "player-attack",
+          side: "player",
+          type: "attack",
+          x: 580,
+          y: 540,
+          hp: 900,
+          maxHp: 900,
+          range: 180,
+          damage: 22,
+          rate: 750,
+          cooldown: 0
+        },
+        {
+          id: "ai-defense",
+          side: "ai",
+          type: "defense",
+          x: 220,
+          y: 60,
+          hp: 1200,
+          maxHp: 1200,
+          range: 130,
+          damage: 12,
+          rate: 900,
+          cooldown: 0
+        },
+        {
+          id: "ai-attack",
+          side: "ai",
+          type: "attack",
+          x: 580,
+          y: 60,
+          hp: 900,
+          maxHp: 900,
+          range: 180,
+          damage: 22,
+          rate: 750,
+          cooldown: 0
+        }
+      ];
+    };
+
+    const resetGame = () => {
+      state.running = true;
+      state.units = [];
+      state.playerEnergy = 5;
+      state.aiEnergy = 5;
+      state.turn = "player";
+      state.turnTime = 15;
+      state.attackBoostUntil = 0;
+      message.textContent = "";
+      logContainer.innerHTML = "";
+      createTowers();
+      log("Битва началась!");
+      updateUI();
+    };
+
+    const spawnUnit = (card, side) => {
+      const x = side === "player" ? 400 : 400;
+      state.units.push({
+        id: `${card.id}-${Date.now()}-${Math.random()}`,
+        side,
+        name: card.name,
+        x,
+        y: spawnY[side],
+        hp: card.hp,
+        maxHp: card.hp,
+        damage: card.damage,
+        range: card.range,
+        speed: card.speed,
+        color: card.color,
+        cooldown: 0,
+        forcedTarget: null
+      });
+      log(`${side === "player" ? "Игрок" : "ИИ"} призвал: ${card.name}`);
+    };
+
+    const renderCards = () => {
+      cardsContainer.innerHTML = "";
+      CARD_DEFS.forEach((card) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "card";
+        wrapper.innerHTML = `
+          <div class="card-icon">${card.icon}</div>
+          <div>
+            <strong>${card.name}</strong>
+            <div style="font-size: 12px; opacity: 0.7;">HP ${card.hp} • Урон ${card.damage} • Дальность ${card.range}</div>
+            <button data-card="${card.id}">Сыграть карту (${card.cost})</button>
+          </div>
+        `;
+        wrapper.querySelector("button").addEventListener("click", () => playCard(card));
+        cardsContainer.appendChild(wrapper);
+      });
+    };
+
+    const playCard = (card) => {
+      if (!state.running) return;
+      if (state.turn !== "player") {
+        log("Сейчас ход ИИ.");
+        return;
+      }
+      if (state.playerEnergy < card.cost) {
+        log("Недостаточно энергии.");
+        return;
+      }
+      state.playerEnergy -= card.cost;
+      spawnUnit(card, "player");
+    };
+
+    const updateEnergy = (delta) => {
+      state.playerEnergy = Math.min(10, state.playerEnergy + delta);
+      state.aiEnergy = Math.min(10, state.aiEnergy + delta);
+    };
+
+    const updateUI = () => {
+      energyText.textContent = state.playerEnergy.toFixed(1);
+      aiEnergyText.textContent = state.aiEnergy.toFixed(1);
+      energyFill.style.width = `${(state.playerEnergy / 10) * 100}%`;
+      turnLabel.textContent = state.turn === "player" ? "Ход игрока" : "Ход ИИ";
+      turnTimer.textContent = Math.ceil(state.turnTime);
+
+      const towerLines = state.towers.map((tower) => {
+        const label = `${tower.side === "player" ? "Игрок" : "ИИ"} ${tower.type === "attack" ? "атака" : "защита"}`;
+        return `<span>${label}</span><span>${Math.max(0, Math.round(tower.hp))}/${tower.maxHp}</span>`;
+      });
+      towerStatus.innerHTML = towerLines.join("");
+
+      document.querySelectorAll(".card button").forEach((button) => {
+        const card = CARD_DEFS.find((item) => item.id === button.dataset.card);
+        button.disabled = state.turn !== "player" || state.playerEnergy < card.cost || !state.running;
+      });
+    };
+
+    const findClosestTarget = (unit) => {
+      const enemyUnits = state.units.filter((other) => other.side !== unit.side);
+      const enemyTowers = state.towers.filter((tower) => tower.side !== unit.side && tower.hp > 0);
+      const candidates = unit.forcedTarget ? [unit.forcedTarget] : [...enemyUnits, ...enemyTowers];
+      let nearest = null;
+      let minDist = Infinity;
+      candidates.forEach((target) => {
+        if (!target || target.hp <= 0) return;
+        const dx = target.x - unit.x;
+        const dy = target.y - unit.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = target;
+        }
+      });
+      return nearest;
+    };
+
+    const applyDamage = (target, amount) => {
+      target.hp -= amount;
+      if (target.hp <= 0) {
+        target.hp = 0;
+        if (target.type) {
+          log(`${target.side === "player" ? "Башня игрока" : "Башня ИИ"} разрушена!`);
+        } else {
+          log(`${target.name} пал в бою.`);
+        }
+      }
+    };
+
+    const updateUnits = (delta) => {
+      state.units.forEach((unit) => {
+        if (unit.hp <= 0) return;
+        unit.cooldown -= delta;
+        const target = findClosestTarget(unit);
+        if (!target) return;
+        const dx = target.x - unit.x;
+        const dy = target.y - unit.y;
+        const dist = Math.hypot(dx, dy);
+        const inRange = dist <= unit.range;
+
+        if (inRange) {
+          if (unit.cooldown <= 0) {
+            const boost = unit.side === "player" && state.attackBoostUntil > performance.now() ? 8 : 0;
+            applyDamage(target, unit.damage + boost);
+            unit.cooldown = 800;
+          }
+        } else {
+          const moveX = (dx / dist) * unit.speed * delta * 0.06;
+          const moveY = (dy / dist) * unit.speed * delta * 0.06;
+          unit.x += moveX;
+          unit.y += moveY;
+        }
+      });
+      state.units = state.units.filter((unit) => unit.hp > 0);
+    };
+
+    const updateTowers = (delta) => {
+      state.towers.forEach((tower) => {
+        if (tower.hp <= 0) return;
+        tower.cooldown -= delta;
+        const enemies = state.units.filter((unit) => unit.side !== tower.side);
+        const target = enemies.find((unit) => Math.hypot(unit.x - tower.x, unit.y - tower.y) < tower.range);
+        if (target && tower.cooldown <= 0) {
+          applyDamage(target, tower.damage);
+          tower.cooldown = tower.rate;
+        }
+      });
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.2)";
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(0, 300);
+      ctx.lineTo(800, 300);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      state.towers.forEach((tower) => {
+        if (tower.hp <= 0) return;
+        ctx.fillStyle = tower.side === "player" ? "#5ddcff" : "#ff6b6b";
+        ctx.fillRect(tower.x - 25, tower.y - 25, 50, 50);
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(tower.x - 30, tower.y - 40, 60, 6);
+        ctx.fillStyle = "#7CFF9B";
+        ctx.fillRect(tower.x - 30, tower.y - 40, 60 * (tower.hp / tower.maxHp), 6);
+        ctx.fillStyle = "#fff";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(tower.type === "attack" ? "ATK" : "DEF", tower.x - 16, tower.y + 4);
+      });
+
+      state.units.forEach((unit) => {
+        if (unit.hp <= 0) return;
+        ctx.beginPath();
+        ctx.fillStyle = unit.color;
+        ctx.arc(unit.x, unit.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(unit.x - 14, unit.y - 20, 28, 4);
+        ctx.fillStyle = "#7CFF9B";
+        ctx.fillRect(unit.x - 14, unit.y - 20, 28 * (unit.hp / unit.maxHp), 4);
+      });
+    };
+
+    const checkVictory = () => {
+      const playerAttackTower = state.towers.find((tower) => tower.id === "player-attack");
+      const aiAttackTower = state.towers.find((tower) => tower.id === "ai-attack");
+      if (playerAttackTower && playerAttackTower.hp <= 0) {
+        state.running = false;
+        message.textContent = "Поражение: атакующая башня уничтожена.";
+      }
+      if (aiAttackTower && aiAttackTower.hp <= 0) {
+        state.running = false;
+        message.textContent = "Победа: башня соперника разрушена!";
+      }
+    };
+
+    const updateTurn = (delta) => {
+      state.turnTime -= delta / 1000;
+      if (state.turnTime <= 0) {
+        state.turn = state.turn === "player" ? "ai" : "player";
+        state.turnTime = 12;
+        log(state.turn === "player" ? "Ход игрока." : "Ход ИИ.");
+      }
+    };
+
+    const aiLogic = () => {
+      if (!state.running || state.turn !== "ai") return;
+      const choices = CARD_DEFS.filter((card) => card.cost <= state.aiEnergy);
+      if (choices.length === 0) return;
+      if (Math.random() < 0.035) {
+        const card = choices[Math.floor(Math.random() * choices.length)];
+        state.aiEnergy -= card.cost;
+        spawnUnit(card, "ai");
+      }
+    };
+
+    const loop = (timestamp) => {
+      if (!state.lastTime) state.lastTime = timestamp;
+      const delta = timestamp - state.lastTime;
+      state.lastTime = timestamp;
+
+      if (state.running) {
+        updateEnergy(delta * 0.0015);
+        updateTurn(delta);
+        updateUnits(delta);
+        updateTowers(delta);
+        aiLogic();
+        checkVictory();
+      }
+
+      updateUI();
+      draw();
+      requestAnimationFrame(loop);
+    };
+
+    attackBtn.addEventListener("click", () => {
+      if (!state.running) return;
+      state.attackBoostUntil = performance.now() + 5000;
+      log("Игрок активировал атаку: урон повышен на 5 секунд.");
+    });
+
+    resetBtn.addEventListener("click", resetGame);
+
+    renderCards();
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
